@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fat Destroyer · 训练记录</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{min-height:100vh;background:#0f0f0f;color:#e8e8e8;font-family:'DM Mono','Courier New',monospace;font-size:13px}
+  ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:#1a1a1a}::-webkit-scrollbar-thumb{background:#333}
+  input{background:#1a1a1a;border:1px solid #2a2a2a;color:#e8e8e8;border-radius:6px;padding:7px 10px;font-family:'DM Mono',monospace;font-size:13px;width:100%;outline:none;transition:border-color .2s}
+  input:focus{border-color:#555}
+  input::placeholder{color:#444}
+  button{cursor:pointer;border:none;font-family:'DM Mono',monospace;font-size:12px;transition:all .15s}
+  .header{border-bottom:1px solid #1e1e1e;padding:16px 20px;display:flex;align-items:center;justify-content:space-between}
+  .logo{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:700;color:#FF6B35;letter-spacing:-0.5px}
+  .logo-sub{font-size:10px;color:#444;letter-spacing:1px;margin-top:2px}
+  .tab-btns{display:flex;gap:8px}
+  .tab-btn{padding:8px 20px;border-radius:6px;font-size:12px;letter-spacing:.3px;background:transparent;color:#555;border:1px solid transparent}
+  .tab-btn.active{background:#1e1e1e;color:#e8e8e8;border-color:#2e2e2e}
+  .workout-tabs{padding:12px 20px;border-bottom:1px solid #1a1a1a;display:flex;gap:8px;flex-wrap:wrap}
+  .chip{padding:5px 12px;border-radius:20px;font-size:11px;font-weight:500;letter-spacing:.5px;border:1px solid #2a2a2a;background:#1a1a1a;color:#666}
+  .chip.active{color:#000}
+  .content{padding:16px 20px;max-width:800px;margin:0 auto}
+  .ex-card{background:#141414;border:1px solid #1e1e1e;border-radius:10px;margin-bottom:10px;overflow:hidden;transition:border-color .2s}
+  .ex-card.open{border-color:var(--wcolor)44}
+  .ex-header{padding:12px 14px;display:flex;justify-content:space-between;align-items:flex-start;cursor:pointer}
+  .ex-name{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:14px;color:#e0e0e0}
+  .ex-sub{color:#555;font-size:11px;margin-top:2px}
+  .ex-meta{text-align:right;font-size:11px}
+  .ex-body{padding:0 14px 14px;display:none}
+  .ex-body.open{display:block}
+  .input-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+  .input-label{color:#555;font-size:10px;margin-bottom:4px;letter-spacing:.5px}
+  .mini-history{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .mini-chip{background:#0d0d0d;border:1px solid #222;border-radius:4px;padding:3px 8px;font-size:10px;color:#666}
+  .save-btn{padding:8px 18px;border-radius:6px;font-weight:600;font-size:12px;letter-spacing:.5px;color:#000}
+  .toast{position:fixed;bottom:24px;right:24px;background:#1e1e1e;border:1px solid #2e2e2e;color:#e8e8e8;padding:10px 18px;border-radius:8px;font-size:12px;opacity:0;transition:opacity .3s;pointer-events:none}
+  .toast.show{opacity:1}
+  .chart-wrap{padding:0 14px 14px}
+  .pr-badge{font-weight:600;font-size:14px}
+  .trend{margin-top:8px;font-size:11px}
+  .no-data{color:#333;font-size:12px;text-align:center;padding:24px 0}
+  .section-header{margin-bottom:16px;display:flex;align-items:center;justify-content:space-between}
+  canvas{max-height:160px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="logo">FAT DESTROYER</div>
+    <div class="logo-sub">12-WEEK PROGRAM · TRAINING LOG</div>
+  </div>
+  <div class="tab-btns">
+    <button class="tab-btn active" id="btn-log" onclick="switchView('log')">记录训练</button>
+    <button class="tab-btn" id="btn-progress" onclick="switchView('progress')">进步曲线</button>
+  </div>
+</div>
+
+<div class="workout-tabs" id="workout-tabs"></div>
+<div class="content" id="content"></div>
+<div class="toast" id="toast">✓ 已保存</div>
+
+<script>
+const WORKOUTS = {
+  "Upper A": {
+    label: "Upper A — 胸/肩/三头", day: "周一", color: "#FF6B35",
+    exercises: [
+      {id:"bench_press",name:"杠铃卧推",en:"Bench Press",sets:"4×10–12"},
+      {id:"cable_row",name:"坐姿绳索划船",en:"Cable Row",sets:"4×12–15"},
+      {id:"db_shoulder_press",name:"哑铃肩推",en:"DB Shoulder Press",sets:"3×10–12"},
+      {id:"lateral_raise",name:"哑铃侧平举",en:"Lateral Raise",sets:"3×15"},
+      {id:"incline_fly",name:"上斜哑铃飞鸟",en:"Incline DB Fly",sets:"3×12–15"},
+      {id:"tricep_pushdown",name:"三头绳索下压",en:"Triceps Pushdown",sets:"3×15"},
+    ]
+  },
+  "Lower A": {
+    label: "Lower A — 股四头/小腿", day: "周二", color: "#4ECDC4",
+    exercises: [
+      {id:"barbell_squat",name:"杠铃深蹲",en:"Barbell Squat",sets:"4×10–12"},
+      {id:"leg_curl",name:"腿弯举",en:"Leg Curl",sets:"4×12–15"},
+      {id:"leg_press_a",name:"腿举",en:"Leg Press",sets:"3×12–15"},
+      {id:"calf_raise",name:"站姿提踵",en:"Calf Raise",sets:"3×20"},
+      {id:"plank",name:"平板支撑",en:"Plank",sets:"3×45–60s"},
+    ]
+  },
+  "Upper B": {
+    label: "Upper B — 背/二头", day: "周四", color: "#A78BFA",
+    exercises: [
+      {id:"pullup",name:"引体向上",en:"Pull-ups",sets:"4×8–12"},
+      {id:"rear_delt_fly",name:"哑铃俯身飞鸟",en:"Rear Delt Fly",sets:"4×15"},
+      {id:"db_row",name:"哑铃单臂划船",en:"DB Row",sets:"3×10–12"},
+      {id:"bicep_curl",name:"二头弯举",en:"Bicep Curl",sets:"3×12–15"},
+      {id:"lat_pulldown",name:"高位下拉",en:"Lat Pulldown",sets:"3×12–15"},
+      {id:"hammer_curl",name:"锤式弯举",en:"Hammer Curl",sets:"3×12"},
+    ]
+  },
+  "Lower B": {
+    label: "Lower B — 臀部/后链", day: "周五", color: "#F59E0B",
+    exercises: [
+      {id:"rdl",name:"罗马尼亚硬拉",en:"Romanian Deadlift",sets:"4×10–12"},
+      {id:"hip_thrust",name:"臀桥",en:"Hip Thrust",sets:"4×12–15"},
+      {id:"bulgarian_squat",name:"保加利亚分腿蹲",en:"Bulgarian Split Squat",sets:"3×10/腿"},
+      {id:"leg_press_b",name:"腿举（高次数）",en:"Leg Press High Rep",sets:"3×20"},
+      {id:"clamshell",name:"蚌式+臀外展",en:"Clamshell",sets:"3×20"},
+    ]
+  }
+};
+
+let activeWorkout = "Upper A";
+let activeExercise = null;
+let currentView = "log";
+let charts = {};
+
+function getLogs() {
+  try { return JSON.parse(localStorage.getItem("fd_logs") || "{}"); } catch { return {}; }
+}
+function saveLogs(logs) {
+  localStorage.setItem("fd_logs", JSON.stringify(logs));
+}
+function getLogKey(wk, exId) { return `${wk}__${exId}`; }
+function getHistory(wk, exId) { return getLogs()[getLogKey(wk, exId)] || []; }
+function getLastWeight(wk, exId) { const h = getHistory(wk,exId); return h.length ? h[h.length-1].weight : null; }
+function getPR(wk, exId) { const h = getHistory(wk,exId); return h.length ? Math.max(...h.map(x=>x.weight)) : null; }
+function fmtDate(d) { const dt = new Date(d); return `${dt.getMonth()+1}/${dt.getDate()}`; }
+function todayKey() { return new Date().toISOString().slice(0,10); }
+
+function showToast() {
+  const t = document.getElementById("toast");
+  t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"), 2000);
+}
+
+function switchView(v) {
+  currentView = v;
+  document.getElementById("btn-log").className = "tab-btn" + (v==="log"?" active":"");
+  document.getElementById("btn-progress").className = "tab-btn" + (v==="progress"?" active":"");
+  // destroy all charts
+  Object.values(charts).forEach(c=>c.destroy());
+  charts = {};
+  render();
+}
+
+function setWorkout(key) {
+  activeWorkout = key;
+  activeExercise = null;
+  Object.values(charts).forEach(c=>c.destroy());
+  charts = {};
+  renderTabs();
+  render();
+}
+
+function toggleExercise(exId) {
+  activeExercise = activeExercise === exId ? null : exId;
+  Object.values(charts).forEach(c=>c.destroy());
+  charts = {};
+  render();
+}
+
+function renderTabs() {
+  const el = document.getElementById("workout-tabs");
+  el.innerHTML = Object.entries(WORKOUTS).map(([key,w]) =>
+    `<button class="chip${activeWorkout===key?" active":""}" 
+      style="${activeWorkout===key?`background:${w.color};border-color:${w.color}`:""}; "
+      onclick="setWorkout('${key}')">${key} · ${w.day}</button>`
+  ).join("");
+}
+
+function saveSession() {
+  const logs = getLogs();
+  const today = todayKey();
+  const w = WORKOUTS[activeWorkout];
+  w.exercises.forEach(ex => {
+    const wEl = document.getElementById(`input_weight_${ex.id}`);
+    const rEl = document.getElementById(`input_reps_${ex.id}`);
+    const nEl = document.getElementById(`input_note_${ex.id}`);
+    if (!wEl || !wEl.value) return;
+    const key = getLogKey(activeWorkout, ex.id);
+    const history = [...(logs[key]||[])];
+    const entry = { date: today, weight: parseFloat(wEl.value), reps: rEl?rEl.value:"", note: nEl?nEl.value:"" };
+    const idx = history.findIndex(h=>h.date===today);
+    if (idx>=0) history[idx]=entry; else history.push(entry);
+    logs[key] = history;
+  });
+  saveLogs(logs);
+  showToast();
+  render();
+}
+
+function render() {
+  const w = WORKOUTS[activeWorkout];
+  const el = document.getElementById("content");
+
+  if (currentView === "log") {
+    const today = new Date().toLocaleDateString("zh-CN");
+    let html = `<div class="section-header">
+      <div><span style="color:${w.color};font-weight:500">${w.label}</span>
+      <span style="color:#444;margin-left:10px;font-size:11px">${today}</span></div>
+      <button class="save-btn" style="background:${w.color}" onclick="saveSession()">保存本次训练</button>
+    </div>`;
+
+    w.exercises.forEach(ex => {
+      const last = getLastWeight(activeWorkout, ex.id);
+      const pr = getPR(activeWorkout, ex.id);
+      const history = getHistory(activeWorkout, ex.id);
+      const isOpen = activeExercise === ex.id;
+      html += `<div class="ex-card${isOpen?" open":""}" style="--wcolor:${w.color}">
+        <div class="ex-header" onclick="toggleExercise('${ex.id}')">
+          <div>
+            <div class="ex-name">${ex.name}</div>
+            <div class="ex-sub">${ex.en} · ${ex.sets}</div>
+          </div>
+          <div class="ex-meta">
+            ${last?`<div style="color:#888">上次 <span style="color:#ccc">${last} kg</span></div>`:""}
+            ${pr?`<div style="color:${w.color};font-weight:500">PR ${pr} kg</div>`:""}
+            ${history.length?`<div style="color:#444;margin-top:2px">${history.length}次记录</div>`:""}
+          </div>
+        </div>
+        <div class="ex-body${isOpen?" open":""}">
+          <div class="input-grid">
+            <div><div class="input-label">重量 (kg)</div>
+              <input type="number" id="input_weight_${ex.id}" placeholder="${last?"上次 "+last:"0"}"></div>
+            <div><div class="input-label">实际次数</div>
+              <input type="text" id="input_reps_${ex.id}" placeholder="${ex.sets}"></div>
+            <div><div class="input-label">备注</div>
+              <input type="text" id="input_note_${ex.id}" placeholder="可选"></div>
+          </div>
+          ${history.length?`<div class="mini-history">${history.slice(-6).map(h=>`
+            <div class="mini-chip">${fmtDate(h.date)} <span style="color:#999">${h.weight}kg</span>${h.reps?` <span style="color:#555">· ${h.reps}</span>`:""}</div>`).join("")}
+          </div>`:""}
+        </div>
+      </div>`;
+    });
+    el.innerHTML = html;
+
+  } else {
+    // progress view
+    let html = `<div style="margin-bottom:16px;color:#555;font-size:11px;letter-spacing:.5px">点击动作查看进步曲线 · 最近12次训练</div>`;
+    w.exercises.forEach(ex => {
+      const history = getHistory(activeWorkout, ex.id).slice(-12);
+      const pr = getPR(activeWorkout, ex.id);
+      const isOpen = activeExercise === ex.id;
+      const hasData = history.length > 1;
+      html += `<div class="ex-card${isOpen?" open":""}" style="--wcolor:${w.color}">
+        <div class="ex-header" onclick="toggleExercise('${ex.id}')">
+          <div>
+            <div class="ex-name">${ex.name}</div>
+            <div class="ex-sub">${ex.en}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px">
+            ${pr?`<div style="text-align:right"><div style="color:#555;font-size:10px">PR</div><div class="pr-badge" style="color:${w.color}">${pr} kg</div></div>`:""}
+            <div style="color:#333;font-size:16px">${isOpen?"▲":"▼"}</div>
+          </div>
+        </div>
+        <div class="ex-body chart-wrap${isOpen?" open":""}">
+          ${!hasData?`<div class="no-data">暂无数据 — 去"记录训练"添加</div>`
+            :`<canvas id="chart_${ex.id}" height="160"></canvas>
+             <div id="trend_${ex.id}" class="trend"></div>`}
+        </div>
+      </div>`;
+    });
+    el.innerHTML = html;
+
+    // draw charts
+    if (currentView === "progress") {
+      w.exercises.forEach(ex => {
+        const history = getHistory(activeWorkout, ex.id).slice(-12);
+        if (activeExercise !== ex.id || history.length < 2) return;
+        const canvas = document.getElementById(`chart_${ex.id}`);
+        if (!canvas) return;
+        const labels = history.map(h=>fmtDate(h.date));
+        const data = history.map(h=>h.weight);
+        charts[ex.id] = new Chart(canvas, {
+          type: "line",
+          data: {
+            labels,
+            datasets: [{
+              data,
+              borderColor: w.color,
+              backgroundColor: w.color + "18",
+              borderWidth: 2,
+              pointBackgroundColor: w.color,
+              pointRadius: 4,
+              tension: 0.3,
+              fill: true
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false }, tooltip: {
+              backgroundColor: "#1a1a1a", borderColor: "#2a2a2a", borderWidth: 1,
+              titleColor: "#888", bodyColor: w.color,
+              callbacks: { label: ctx => `${ctx.parsed.y} kg` }
+            }},
+            scales: {
+              x: { grid: { color: "#1e1e1e" }, ticks: { color: "#444", font: { size: 10 } } },
+              y: { grid: { color: "#1e1e1e" }, ticks: { color: "#444", font: { size: 10 } } }
+            }
+          }
+        });
+        // trend
+        const diff = data[data.length-1] - data[0];
+        const pct = ((diff/data[0])*100).toFixed(1);
+        const trendEl = document.getElementById(`trend_${ex.id}`);
+        if (trendEl) {
+          trendEl.style.color = diff > 0 ? "#4ade80" : diff < 0 ? "#f87171" : "#555";
+          trendEl.textContent = `${diff>0?"↑":diff<0?"↓":"→"} 共进步 ${Math.abs(diff).toFixed(1)} kg（${diff>0?"+":""}${pct}%）`;
+        }
+      });
+    }
+  }
+}
+
+// init
+renderTabs();
+render();
+</script>
+
+</body>
+</html>
